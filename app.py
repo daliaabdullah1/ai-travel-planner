@@ -14,9 +14,9 @@ from groq import Groq
 
 os.environ["PYTHONUTF8"] = "1"
 
-st.set_page_config(page_title="Multi-Agent AI Travel Planner", layout="wide", initial_sidebar_state="collapsed")
+st.set_page_config(page_title="Smart Travel AI", layout="wide", initial_sidebar_state="collapsed")
 
-CACHE_VERSION = "v11"
+CACHE_VERSION = "v12"
 MIN_STOPS = 3
 
 LANG = "ar"  # يتحدد من مفتاح اللغة في الصفحة
@@ -131,10 +131,10 @@ def get_active_models(api_key: str) -> list:
     client = Groq(api_key=api_key, max_retries=1, timeout=15)
     blocked = (
         "whisper", "guard", "tts", "vision", "embed", "compound",
-        "8192", "gemma", "allam", "orpheus", "canopylabs", "playai", "distil-whisper"
+        "8192", "gemma", "allam", "orpheus", "canopylabs", "playai", "safeguard"
     )
     models = [m.id for m in client.models.list().data if not any(b in m.id.lower() for b in blocked)]
-    priority = ["llama-3.3", "llama-3.1", "llama-4", "qwen", "llama", "gpt-oss", "deepseek"]
+    priority = ["qwen", "gpt-oss-120b", "gpt-oss-20b", "llama", "deepseek"]
     ordered = [m for p in priority for m in models if p in m.lower()]
     ordered = list(dict.fromkeys(ordered)) + [m for m in models if m not in ordered]
     return ordered
@@ -164,15 +164,19 @@ def get_model_state() -> dict:
 
 
 def _ask(c, name, prompt, use_json):
-    kw = {"response_format": {"type": "json_object"}} if use_json else {}
+    kw = {}
+    if use_json and "gpt-oss" not in name.lower():
+        kw["response_format"] = {"type": "json_object"}
+    if "gpt-oss" in name.lower():
+        kw["reasoning_effort"] = "low"
     r = c.chat.completions.create(
         model=name,
         temperature=0.2,
-        max_tokens=4096,
+        max_tokens=16384,
         messages=[{"role": "user", "content": prompt}],
         **kw
     )
-    return r.choices[0].message.content
+    return r.choices[0].message.content or ""
 
 
 def call_llm(clients, models, prompt, fast=False):
@@ -181,7 +185,7 @@ def call_llm(clients, models, prompt, fast=False):
     state = get_model_state()
     models = [m for m in models if m not in state["bad"]] or list(models)
     if fast:
-        small = [m for m in models if "8b" in m.lower() or "instant" in m.lower()]
+        small = [m for m in models if "8b" in m.lower() or "instant" in m.lower() or "20b" in m.lower()]
         models = small + [m for m in models if m not in small]
     elif state["good"] in models:
         models = [state["good"]] + [m for m in models if m != state["good"]]
@@ -429,7 +433,7 @@ def stars_html(r) -> str:
 
 
 def maps_url(place: str, destination: str) -> str:
-    return "https://www.google.com/maps/search/?api=1&query=" + quote(f"{place} {destination}")
+    return "[https://www.google.com/maps/search/?api=1&query=](https://www.google.com/maps/search/?api=1&query=)" + quote(f"{place} {destination}")
 
 
 def valid_rating(r, web: str):
@@ -570,7 +574,7 @@ def run_pipeline(client, destination, days, people, budget, prefs, status, style
 
 st.markdown(
     '<div class="formal-header">'
-    '<h1>Multi-Agent AI Travel Planner</h1>'
+    '<h1>Smart Travel AI</h1>'
     '<p>Autonomous Multi-Agent System for Real-Time Tourism Research, Budget Guardrails, and Self-Correction Quality Verification</p>'
     '<div class="arch-bar">'
     '<span class="arch-tag">1. Research Agent</span><span class="arch-tag">2. Planner Agent</span>'
@@ -627,7 +631,8 @@ with st.expander(tx("فحص النماذج والمفتاح", "Check models and 
             rows = []
             for _m in get_active_models(_clients[0].api_key):
                 try:
-                    _clients[0].chat.completions.create(model=_m, max_tokens=8, messages=[{"role": "user", "content": "hi"}])
+                    _kw = {"reasoning_effort": "low"} if "gpt-oss" in _m.lower() else {}
+                    _clients[0].chat.completions.create(model=_m, max_tokens=64, messages=[{"role": "user", "content": "hi"}], **_kw)
                     rows.append({"model": _m, "status": "OK"})
                 except Exception as _e:
                     rows.append({"model": _m, "status": re.sub(r"\s+", " ", str(_e))[:200]})
@@ -720,7 +725,7 @@ if res:
                            file_name="travel_itinerary.csv", mime="text/csv", use_container_width=True)
         d2.download_button(tx("تحميل التقرير (للطباعة / PDF)", "Download report (print / PDF)"), build_report_html(data, critique, meta).encode("utf-8"),
                            file_name="trip_report.html", mime="text/html", use_container_width=True)
-        d3.link_button(tx("مشاركة عبر واتساب", "Share on WhatsApp"), "https://wa.me/?text=" + quote(share_text(data, meta)), use_container_width=True)
+        d3.link_button(tx("مشاركة عبر واتساب", "Share on WhatsApp"), "[https://wa.me/?text=](https://wa.me/?text=)" + quote(share_text(data, meta)), use_container_width=True)
 
     with tab2:
         breakdown_list = data.get("budget_breakdown", [])
