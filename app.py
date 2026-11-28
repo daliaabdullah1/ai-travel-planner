@@ -16,10 +16,10 @@ os.environ["PYTHONUTF8"] = "1"
 
 st.set_page_config(page_title="Smart Travel AI", layout="wide", initial_sidebar_state="collapsed")
 
-CACHE_VERSION = "v14"
+CACHE_VERSION = "v15"
 MIN_STOPS = 3
 
-LANG = "ar"  # يتحدد من مفتاح اللغة في الصفحة
+LANG = "ar"
 
 
 def tx(ar, en=None):
@@ -33,16 +33,12 @@ def lang_rule():
             "واكتب اسم المكان بالإنجليزية وبجانبه الاسم العربي بين قوسين (هذا يلغي القاعدة 3). "
             "أبقِ قيمة مفتاح 'اليوم' بالعربية حرفياً كما هي، وأبقِ قيمة 'الحالة' بالعربية حرفياً (معتمد أو غير دقيق).\n")
 
-# ===== ضعي مفتاح Groq هنا بين علامتي التنصيص (للتجربة على جهازك فقط) =====
-# تنبيه: احذفي المفتاح من هذا السطر قبل ما ترفعين الملف على GitHub أو أي موقع عام.
 MY_GROQ_KEY = ""
-# =======================================================================
 
 
 def get_api_keys() -> list:
-    """يقرأ GROQ_API_KEY ثم GROQ_API_KEY_2 و _3 و _4 (يفضّل من حسابات مختلفة لرفع الحد)."""
     keys = [MY_GROQ_KEY.strip()] if MY_GROQ_KEY.strip() else []
-    try:  # ملف groq_key.txt بجانب app.py، كل سطر مفتاح
+    try:
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "groq_key.txt"), encoding="utf-8") as f:
             keys += [ln.strip() for ln in f if ln.strip()]
     except OSError:
@@ -57,16 +53,6 @@ def get_api_keys() -> list:
         if k.strip():
             keys.append(k.strip())
     return keys
-
-
-def get_api_key() -> str:
-    key = os.environ.get("GROQ_API_KEY", "")
-    if not key:
-        try:
-            key = st.secrets["GROQ_API_KEY"]
-        except Exception:
-            key = ""
-    return key.strip()
 
 
 st.markdown("""
@@ -238,7 +224,6 @@ def search_web(query: str) -> str:
 
 
 def enforce_budget(data: dict, budget: float) -> bool:
-    """حارس الميزانية: لو تجاوزت الخطة الميزانية نقلّص كل التكاليف بنسبة واحدة."""
     items = data.get("itinerary", [])
     bd = data.get("budget_breakdown", [])
     total = sum(float(b.get("التكلفة", 0) or 0) for b in bd)
@@ -274,7 +259,6 @@ _DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
 
 
 def num(x) -> float:
-    """يحوّل أي قيمة (مثل '200 ر.س' أو '1,200') إلى رقم، وإلا صفر."""
     if isinstance(x, (int, float)) and not isinstance(x, bool):
         return float(x)
     m = re.search(r"\d+(?:\.\d+)?", str(x or "").translate(_DIGITS).replace(",", ""))
@@ -293,7 +277,6 @@ def canon_day(label):
 
 
 def clean_plan(d):
-    """يضمن أن خرج النموذج بالشكل المتوقع حتى لو رجّع نصوصاً أو قوائم غريبة."""
     if isinstance(d, list):
         d = {"itinerary": d}
     if not isinstance(d, dict):
@@ -356,7 +339,6 @@ def collect_texts(data, critique):
 
 
 def translate_view(res, target):
-    """يترجم نصوص الخطة الموجودة فقط (بدون بحث ولا إعادة تخطيط) ويخزنها."""
     cache = res.setdefault("tr", {})
     if target in cache:
         return cache[target]
@@ -424,7 +406,6 @@ def stars_html(r) -> str:
 
 
 def valid_rating(r, web: str):
-    """يقبل التقييم فقط إذا ورد فعلاً في نتائج البحث، لأن النموذج ما يعرف تقييمات حقيقية."""
     try:
         v = float(r)
     except (TypeError, ValueError):
@@ -439,7 +420,6 @@ def valid_rating(r, web: str):
 
 
 def ensure_all_days(client, models, data, destination, days, people, budget, web, status):
-    """يتأكد أن الخطة تغطي كل الأيام، وإذا ناقص يطلب من النموذج الأيام الناقصة فقط ويدمجها."""
     for _ in range(2):
         miss = missing_days(data, days)
         if not miss:
@@ -569,7 +549,6 @@ st.markdown(
     '</div></div>', unsafe_allow_html=True)
 
 st.markdown("""<style>
-/* مبدّل اللغة على شكل كبسولة */
 [data-testid="stButtonGroup"] button, div[data-testid="stRadio"] label[data-baseweb="radio"] { border-radius: 999px !important; }
 [data-testid="stButtonGroup"] button { background: #111827 !important; border: 1px solid #334155 !important; color: #cbd5e1 !important; padding: 0.35rem 1.4rem !important; font-weight: 600 !important; }
 [data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"] { background: #c59b27 !important; border-color: #c59b27 !important; color: #0b0f19 !important; }
@@ -628,7 +607,7 @@ with st.expander(tx("فحص النماذج والمفتاح", "Check models and 
 if submitted:
     keys = get_api_keys()
     if not keys:
-        st.error(tx("لم يتم العثور على مفتاح Groq. ضعيه في سطر MY_GROQ_KEY أعلى الملف (أو في Secrets باسم GROQ_API_KEY).", "Groq API key not found. Put it in MY_GROQ_KEY at the top of the file (or in Secrets as GROQ_API_KEY)."))
+        st.error(tx("لم يتم العثور على مفتاح Groq. ضعيه في Secrets باسم GROQ_API_KEY.", "Groq API key not found. Put it in Secrets as GROQ_API_KEY."))
         st.stop()
     http = httpx.Client(headers={"User-Agent": "TravelAgentApp/2.0"})
     client = [Groq(api_key=k, http_client=http, max_retries=0, timeout=45) for k in keys]
@@ -702,16 +681,17 @@ if res:
                     f'<span class="tl-cost">{tx("التكلفة التقديرية", "Estimated cost")}: {float(i.get("التكلفة_التقديرية", 0) or 0):,.0f} {CUR}</span></div>'
                     f'<div class="tl-place">{esc(i.get("المكان", ""))}{stars_html(i.get("التقييم"))}</div><p class="tl-desc">{esc(i.get("النشاط", ""))}</p>'
                     + (f'<p class="tl-desc" style="color:#e5c158; margin-top:0.45rem;">{tx("لماذا هذا المكان؟", "Why this place?")} {esc(i.get("السبب", ""))}</p>' if i.get("السبب") else "")
-                    + f'<div style="margin-top:0.65rem;"><a href="{esc(maps_url(i.get("المكان", ""), destination))}" target="_blank" rel="noopener noreferrer" style="display:inline-block; background:#1e293b; color:#93c5fd; border:1px solid #334155; padding:6px 14px; border-radius:6px; font-size:0.84rem; font-weight:600; text-decoration:none;">📍 {tx("فتح الموقع في خرائط قوقل", "Open in Google Maps")}</a></div>'
+                    + f'<div style="margin-top:0.65rem;"><a href="{esc(maps_url(i.get("المكان", ""), destination))}" target="_top" style="display:inline-block; background:#1e293b; color:#93c5fd; border:1px solid #334155; padding:6px 14px; border-radius:6px; font-size:0.84rem; font-weight:600; text-decoration:none;">📍 {tx("فتح الموقع في خرائط قوقل", "Open in Google Maps")}</a></div>'
                     + '</div>'
                     for i in day_items)
                 st.markdown(f'<div class="timeline-container">{cards}</div>', unsafe_allow_html=True)
-        d1, d2, d3 = st.columns(3)
+        d1, d2 = st.columns(2)
         d1.download_button(tx("تصدير CSV", "Export CSV"), pd.DataFrame(itinerary_list).to_csv(index=False).encode("utf-8-sig"),
                            file_name="travel_itinerary.csv", mime="text/csv", use_container_width=True)
         d2.download_button(tx("تحميل التقرير (للطباعة / PDF)", "Download report (print / PDF)"), build_report_html(data, critique, meta).encode("utf-8"),
                            file_name="trip_report.html", mime="text/html", use_container_width=True)
-        d3.link_button(tx("مشاركة عبر واتساب", "Share on WhatsApp"), "[https://wa.me/?text=](https://wa.me/?text=)" + quote(share_text(data, meta)), use_container_width=True)
+        with st.expander(tx("نسخ الخطة لمشاركتها في واتساب", "Copy plan to share on WhatsApp")):
+            st.code(share_text(data, meta), language=None)
 
     with tab2:
         breakdown_list = data.get("budget_breakdown", [])
