@@ -16,7 +16,7 @@ os.environ["PYTHONUTF8"] = "1"
 
 st.set_page_config(page_title="Smart Travel AI", layout="wide", initial_sidebar_state="collapsed")
 
-CACHE_VERSION = "v17"
+CACHE_VERSION = "v18"
 MIN_STOPS = 3
 
 LANG = "ar"
@@ -32,6 +32,7 @@ def lang_rule():
     return ("اكتب كل القيم النصية في JSON (الملخص، الأوصاف، الأسباب، الفترات، أسماء بنود الميزانية، الملاحظات، النصائح) باللغة الإنجليزية، "
             "واكتب اسم المكان بالإنجليزية وبجانبه الاسم العربي بين قوسين (هذا يلغي القاعدة 3). "
             "أبقِ قيمة مفتاح 'اليوم' بالعربية حرفياً كما هي، وأبقِ قيمة 'الحالة' بالعربية حرفياً (معتمد أو غير دقيق).\n")
+
 
 MY_GROQ_KEY = ""
 
@@ -398,6 +399,12 @@ def maps_url(place: str, destination: str) -> str:
     return "[https://www.google.com/maps/search/?api=1&query=](https://www.google.com/maps/search/?api=1&query=)" + quote(f"{clean_place} {clean_dest}".strip())
 
 
+def google_maps_app_url(place: str, destination: str) -> str:
+    clean_place = re.sub(r"\(.*?\)", "", str(place or "")).strip()
+    clean_dest = str(destination or "").split("،")[0].split(",")[0].strip()
+    return "comgooglemaps://?q=" + quote(f"{clean_place} {clean_dest}".strip())
+
+
 def whatsapp_url(data, meta) -> str:
     return "[https://api.whatsapp.com/send?text=](https://api.whatsapp.com/send?text=)" + quote(share_text(data, meta))
 
@@ -536,7 +543,7 @@ def run_pipeline(client, destination, days, people, budget, prefs, status, style
         scaled = enforce_budget(data, budget) or scaled
 
     for i in data.get("itinerary", []):
-        i["رابط_الخريطة"] = maps_url(i.get("المكان", ""), destination)
+        i["رابط_الخريطة"] = google_maps_app_url(i.get("المكان", ""), destination)
         i["التقييم"] = valid_rating(i.get("التقييم"), web)
 
     return {"data": data, "critique": critique, "removed": removed, "lang": LANG, "style": style, "secs": round(time.time() - t0), "model": used, "scaled": scaled, "fixed": fixed,
@@ -692,7 +699,7 @@ if res:
                     cols = st.columns(len(day_items))
                     for col, i in zip(cols, day_items):
                         place_short = re.sub(r"\(.*?\)", "", str(i.get("المكان", ""))).strip()[:22] or tx("الموقع", "Location")
-                        col.link_button(f"📍 {place_short}", maps_url(i.get("المكان", ""), destination), use_container_width=True)
+                        col.link_button(f"📍 {place_short}", google_maps_app_url(i.get("المكان", ""), destination), use_container_width=True)
         d1, d2, d3 = st.columns(3)
         d1.download_button(tx("تصدير CSV", "Export CSV"), pd.DataFrame(itinerary_list).to_csv(index=False).encode("utf-8-sig"),
                            file_name="travel_itinerary.csv", mime="text/csv", use_container_width=True)
