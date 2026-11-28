@@ -9,6 +9,7 @@ import httpx
 from concurrent.futures import ThreadPoolExecutor
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 from ddgs import DDGS
 from groq import Groq
 
@@ -16,7 +17,7 @@ os.environ["PYTHONUTF8"] = "1"
 
 st.set_page_config(page_title="Smart Travel AI", layout="wide", initial_sidebar_state="collapsed")
 
-CACHE_VERSION = "v18"
+CACHE_VERSION = "v19"
 MIN_STOPS = 3
 
 LANG = "ar"
@@ -399,14 +400,33 @@ def maps_url(place: str, destination: str) -> str:
     return "[https://www.google.com/maps/search/?api=1&query=](https://www.google.com/maps/search/?api=1&query=)" + quote(f"{clean_place} {clean_dest}".strip())
 
 
-def google_maps_app_url(place: str, destination: str) -> str:
-    clean_place = re.sub(r"\(.*?\)", "", str(place or "")).strip()
-    clean_dest = str(destination or "").split("،")[0].split(",")[0].strip()
-    return "comgooglemaps://?q=" + quote(f"{clean_place} {clean_dest}".strip())
-
-
 def whatsapp_url(data, meta) -> str:
     return "[https://api.whatsapp.com/send?text=](https://api.whatsapp.com/send?text=)" + quote(share_text(data, meta))
+
+
+def open_external_button(label: str, url: str):
+    payload = json.dumps({"type": "OPEN_EXTERNAL", "url": url})
+    safe_url = json.dumps(url)
+    components.html(f"""
+    <style>
+      html, body {{ margin:0; padding:0; background:transparent; font-family:-apple-system,BlinkMacSystemFont,'IBM Plex Sans Arabic',sans-serif; }}
+      button {{
+        width:100%; height:38px; background:#111827; color:#f8fafc;
+        border:1px solid #334155; border-radius:8px; font-size:13.5px;
+        font-weight:600; cursor:pointer; display:flex; align-items:center;
+        justify-content:center; gap:6px; transition:0.15s;
+      }}
+      button:hover {{ border-color:#c59b27; color:#e5c158; }}
+    </style>
+    <button onclick='go()'>{html.escape(label)}</button>
+    <script>
+      function go() {{
+        try {{ window.parent.parent.postMessage({payload}, "*"); }} catch(e) {{}}
+        try {{ window.top.postMessage({payload}, "*"); }} catch(e) {{}}
+        setTimeout(function() {{ window.open({safe_url}, "_blank"); }}, 120);
+      }}
+    </script>
+    """, height=42)
 
 
 def stars_html(r) -> str:
@@ -543,7 +563,7 @@ def run_pipeline(client, destination, days, people, budget, prefs, status, style
         scaled = enforce_budget(data, budget) or scaled
 
     for i in data.get("itinerary", []):
-        i["رابط_الخريطة"] = google_maps_app_url(i.get("المكان", ""), destination)
+        i["رابط_الخريطة"] = maps_url(i.get("المكان", ""), destination)
         i["التقييم"] = valid_rating(i.get("التقييم"), web)
 
     return {"data": data, "critique": critique, "removed": removed, "lang": LANG, "style": style, "secs": round(time.time() - t0), "model": used, "scaled": scaled, "fixed": fixed,
@@ -699,13 +719,15 @@ if res:
                     cols = st.columns(len(day_items))
                     for col, i in zip(cols, day_items):
                         place_short = re.sub(r"\(.*?\)", "", str(i.get("المكان", ""))).strip()[:22] or tx("الموقع", "Location")
-                        col.link_button(f"📍 {place_short}", google_maps_app_url(i.get("المكان", ""), destination), use_container_width=True)
+                        with col:
+                            open_external_button(f"📍 {place_short}", maps_url(i.get("المكان", ""), destination))
         d1, d2, d3 = st.columns(3)
         d1.download_button(tx("تصدير CSV", "Export CSV"), pd.DataFrame(itinerary_list).to_csv(index=False).encode("utf-8-sig"),
                            file_name="travel_itinerary.csv", mime="text/csv", use_container_width=True)
         d2.download_button(tx("تحميل التقرير (للطباعة / PDF)", "Download report (print / PDF)"), build_report_html(data, critique, meta).encode("utf-8"),
                            file_name="trip_report.html", mime="text/html", use_container_width=True)
-        d3.link_button(f"💬 {tx('مشاركة عبر واتساب', 'Share on WhatsApp')}", whatsapp_url(data, meta), use_container_width=True)
+        with d3:
+            open_external_button(f"💬 {tx('مشاركة عبر واتساب', 'Share on WhatsApp')}", whatsapp_url(data, meta))
 
     with tab2:
         breakdown_list = data.get("budget_breakdown", [])
