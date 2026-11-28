@@ -17,7 +17,7 @@ os.environ["PYTHONUTF8"] = "1"
 
 st.set_page_config(page_title="Smart Travel AI", layout="wide", initial_sidebar_state="collapsed")
 
-CACHE_VERSION = "v19"
+CACHE_VERSION = "v20"
 MIN_STOPS = 3
 
 LANG = "ar"
@@ -406,7 +406,6 @@ def whatsapp_url(data, meta) -> str:
 
 def open_external_button(label: str, url: str):
     payload = json.dumps({"type": "OPEN_EXTERNAL", "url": url})
-    safe_url = json.dumps(url)
     components.html(f"""
     <style>
       html, body {{ margin:0; padding:0; background:transparent; font-family:-apple-system,BlinkMacSystemFont,'IBM Plex Sans Arabic',sans-serif; }}
@@ -423,7 +422,6 @@ def open_external_button(label: str, url: str):
       function go() {{
         try {{ window.parent.parent.postMessage({payload}, "*"); }} catch(e) {{}}
         try {{ window.top.postMessage({payload}, "*"); }} catch(e) {{}}
-        setTimeout(function() {{ window.open({safe_url}, "_blank"); }}, 120);
       }}
     </script>
     """, height=42)
