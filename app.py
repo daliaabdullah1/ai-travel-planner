@@ -16,7 +16,7 @@ os.environ["PYTHONUTF8"] = "1"
 
 st.set_page_config(page_title="Smart Travel AI", layout="wide", initial_sidebar_state="collapsed")
 
-CACHE_VERSION = "v15"
+CACHE_VERSION = "v16"
 MIN_STOPS = 3
 
 LANG = "ar"
@@ -88,6 +88,8 @@ html, body, [class*="css"] { font-family: 'IBM Plex Sans Arabic', 'Inter', sans-
 .budget-row-card { background-color: #111827; border: 1px solid #1f2937; border-radius: 8px; padding: 0.85rem 1.1rem; margin-bottom: 0.6rem; display: flex; justify-content: space-between; align-items: center; }
 div.stFormSubmitButton > button { background-color: #1e3a8a !important; color: #ffffff !important; border: 1px solid #2563eb !important; border-radius: 8px !important; padding: 0.65rem 1.5rem !important; font-size: 1rem !important; font-weight: 600 !important; }
 .advice-panel { background-color: #111827; border: 1px solid #1f2937; border-right: 4px solid #c59b27; border-radius: 8px; padding: 1.2rem 1.5rem; margin-top: 1rem; color: #e2e8f0; line-height: 1.8; font-size: 0.94rem; }
+.ext-btn-map { display:inline-block; background:#1e293b; color:#93c5fd !important; border:1px solid #334155; padding:7px 15px; border-radius:6px; font-size:0.85rem; font-weight:600; text-decoration:none !important; }
+.ext-btn-wa { display:block; width:100%; text-align:center; background:#15803d; color:#ffffff !important; border:1px solid #22c55e; padding:0.55rem 1rem; border-radius:8px; font-size:0.95rem; font-weight:600; text-decoration:none !important; box-sizing:border-box; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -389,13 +391,17 @@ def share_text(data, meta):
     for d in dict.fromkeys(i.get("اليوم", "") for i in its):
         lines.append("\n" + tr_day(d))
         lines += [f"• {i.get('الفترة', '')}: {i.get('المكان', '')}" for i in its if i.get("اليوم") == d]
-    return "\n".join(lines)[:1500]
+    return "\n".join(lines)[:1200]
 
 
 def maps_url(place: str, destination: str) -> str:
     clean_place = re.sub(r"\(.*?\)", "", str(place or "")).strip()
     clean_dest = str(destination or "").split("،")[0].split(",")[0].strip()
-    return "[https://www.google.com/maps?q=](https://www.google.com/maps?q=)" + quote(f"{clean_place} {clean_dest}".strip())
+    return "[https://maps.google.com/?q=](https://maps.google.com/?q=)" + quote(f"{clean_place} {clean_dest}".strip())
+
+
+def whatsapp_url(data, meta) -> str:
+    return "[https://api.whatsapp.com/send?text=](https://api.whatsapp.com/send?text=)" + quote(share_text(data, meta))
 
 
 def stars_html(r) -> str:
@@ -681,17 +687,16 @@ if res:
                     f'<span class="tl-cost">{tx("التكلفة التقديرية", "Estimated cost")}: {float(i.get("التكلفة_التقديرية", 0) or 0):,.0f} {CUR}</span></div>'
                     f'<div class="tl-place">{esc(i.get("المكان", ""))}{stars_html(i.get("التقييم"))}</div><p class="tl-desc">{esc(i.get("النشاط", ""))}</p>'
                     + (f'<p class="tl-desc" style="color:#e5c158; margin-top:0.45rem;">{tx("لماذا هذا المكان؟", "Why this place?")} {esc(i.get("السبب", ""))}</p>' if i.get("السبب") else "")
-                    + f'<div style="margin-top:0.65rem;"><a href="{esc(maps_url(i.get("المكان", ""), destination))}" target="_top" style="display:inline-block; background:#1e293b; color:#93c5fd; border:1px solid #334155; padding:6px 14px; border-radius:6px; font-size:0.84rem; font-weight:600; text-decoration:none;">📍 {tx("فتح الموقع في خرائط قوقل", "Open in Google Maps")}</a></div>'
+                    + f'<div style="margin-top:0.65rem;"><a class="ext-btn-map" href="{esc(maps_url(i.get("المكان", ""), destination))}" onclick="window.top.location.href=this.href; return false;">📍 {tx("فتح الموقع في خرائط قوقل", "Open in Google Maps")}</a></div>'
                     + '</div>'
                     for i in day_items)
                 st.markdown(f'<div class="timeline-container">{cards}</div>', unsafe_allow_html=True)
-        d1, d2 = st.columns(2)
+        d1, d2, d3 = st.columns(3)
         d1.download_button(tx("تصدير CSV", "Export CSV"), pd.DataFrame(itinerary_list).to_csv(index=False).encode("utf-8-sig"),
                            file_name="travel_itinerary.csv", mime="text/csv", use_container_width=True)
         d2.download_button(tx("تحميل التقرير (للطباعة / PDF)", "Download report (print / PDF)"), build_report_html(data, critique, meta).encode("utf-8"),
                            file_name="trip_report.html", mime="text/html", use_container_width=True)
-        with st.expander(tx("نسخ الخطة لمشاركتها في واتساب", "Copy plan to share on WhatsApp")):
-            st.code(share_text(data, meta), language=None)
+        d3.markdown(f'<a class="ext-btn-wa" href="{esc(whatsapp_url(data, meta))}" onclick="window.top.location.href=this.href; return false;">💬 {tx("مشاركة عبر واتساب", "Share on WhatsApp")}</a>', unsafe_allow_html=True)
 
     with tab2:
         breakdown_list = data.get("budget_breakdown", [])
