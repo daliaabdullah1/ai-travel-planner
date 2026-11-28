@@ -16,7 +16,7 @@ os.environ["PYTHONUTF8"] = "1"
 
 st.set_page_config(page_title="Smart Travel AI", layout="wide", initial_sidebar_state="collapsed")
 
-CACHE_VERSION = "v12"
+CACHE_VERSION = "v13"
 MIN_STOPS = 3
 
 LANG = "ar"  # يتحدد من مفتاح اللغة في الصفحة
@@ -385,7 +385,7 @@ def build_report_html(data, critique, meta):
     for d in dict.fromkeys(i.get("اليوم", "") for i in its):
         body += f"<h2>{esc(tr_day(d))}</h2>"
         for i in [x for x in its if x.get("اليوم") == d]:
-            url = i.get("رابط_الخريطة") or maps_url(i.get("المكان", ""), meta["destination"])
+            url = maps_url(i.get("المكان", ""), meta["destination"])
             why = f"<p><i>{esc(i.get('السبب', ''))}</i></p>" if i.get("السبب") else ""
             body += (f"<div class='stop'><b>{esc(i.get('الفترة', ''))}</b> — {esc(i.get('المكان', ''))} "
                      f"<span class='c'>{float(i.get('التكلفة_التقديرية', 0) or 0):,.0f} {cur}</span>"
@@ -410,19 +410,22 @@ def share_text(data, meta):
     return "\n".join(lines)[:1500]
 
 
+def maps_url(place: str, destination: str) -> str:
+    clean_place = re.sub(r"\(.*?\)", "", str(place or "")).strip()
+    clean_dest = str(destination or "").split("،")[0].split(",")[0].strip()
+    return "[https://www.google.com/maps?q=](https://www.google.com/maps?q=)" + quote(f"{clean_place} {clean_dest}".strip())
+
+
 def map_buttons(day_items, destination):
-    """أزرار خرائط قوقل: روابط أصلية من Streamlit تفتح الموقع الخارجي مباشرة."""
+    """أزرار خرائط قوقل: روابط مباشرة تفتح التطبيق أو المتصفح بسرعة."""
     for start in range(0, len(day_items), 4):
         chunk = day_items[start:start + 4]
         cols = st.columns(4)
         for col, i in zip(cols, chunk):
-            name = str(i.get("المكان", "")).split("(")[0].strip()[:26] or "المكان"
-            url = i.get("رابط_الخريطة") or maps_url(i.get("المكان", ""), destination)
+            name = re.sub(r"\(.*?\)", "", str(i.get("المكان", ""))).strip()[:26] or "المكان"
+            url = maps_url(i.get("المكان", ""), destination)
             with col:
-                try:
-                    st.link_button("📍 " + name, url, width="stretch")
-                except Exception:
-                    st.link_button("📍 " + name, url)
+                st.link_button("📍 " + name, url, use_container_width=True)
 
 
 def stars_html(r) -> str:
@@ -430,10 +433,6 @@ def stars_html(r) -> str:
         return ""
     n = round(r)
     return f' <span style="color:#e5c158; font-size:0.85rem;">{"★" * n}{"☆" * (5 - n)} {r:g}</span>'
-
-
-def maps_url(place: str, destination: str) -> str:
-    return "[https://www.google.com/maps/search/?api=1&query=](https://www.google.com/maps/search/?api=1&query=)" + quote(f"{place} {destination}")
 
 
 def valid_rating(r, web: str):
@@ -715,7 +714,7 @@ if res:
                     f'<span class="tl-cost">{tx("التكلفة التقديرية", "Estimated cost")}: {float(i.get("التكلفة_التقديرية", 0) or 0):,.0f} {CUR}</span></div>'
                     f'<div class="tl-place">{esc(i.get("المكان", ""))}{stars_html(i.get("التقييم"))}</div><p class="tl-desc">{esc(i.get("النشاط", ""))}</p>'
                     + (f'<p class="tl-desc" style="color:#e5c158; margin-top:0.45rem;">{tx("لماذا هذا المكان؟", "Why this place?")} {esc(i.get("السبب", ""))}</p>' if i.get("السبب") else "")
-                    + f'<div style="margin-top:0.65rem;"><a href="{esc(i.get("رابط_الخريطة") or maps_url(i.get("المكان", ""), destination))}" target="_blank" style="display:inline-block; background:#1e293b; color:#93c5fd; border:1px solid #334155; padding:4px 12px; border-radius:6px; font-size:0.82rem; font-weight:600; text-decoration:none;">📍 {tx("فتح الموقع في خرائط قوقل", "Open in Google Maps")}</a></div>'
+                    + f'<div style="margin-top:0.65rem;"><a href="{esc(maps_url(i.get("المكان", ""), destination))}" target="_blank" style="display:inline-block; background:#1e293b; color:#93c5fd; border:1px solid #334155; padding:4px 12px; border-radius:6px; font-size:0.82rem; font-weight:600; text-decoration:none;">📍 {tx("فتح الموقع في خرائط قوقل", "Open in Google Maps")}</a></div>'
                     + '</div>'
                     for i in day_items)
                 st.markdown(f'<div class="timeline-container">{cards}</div>', unsafe_allow_html=True)
