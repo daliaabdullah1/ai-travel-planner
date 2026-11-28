@@ -17,7 +17,7 @@ os.environ["PYTHONUTF8"] = "1"
 
 st.set_page_config(page_title="Smart Travel AI", layout="wide", initial_sidebar_state="collapsed")
 
-CACHE_VERSION = "v20"
+CACHE_VERSION = "v21"
 MIN_STOPS = 3
 
 LANG = "ar"
@@ -60,8 +60,16 @@ def get_api_keys() -> list:
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
+:root { color-scheme: dark !important; }
 html, body, [class*="css"] { font-family: 'IBM Plex Sans Arabic', 'Inter', sans-serif !important; direction: rtl; text-align: right; }
-.stApp { background-color: #0b0f19; color: #e2e8f0; }
+.stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"], [data-testid="stToolbar"] { background-color: #0b0f19 !important; color: #f8fafc !important; }
+label, label p, [data-testid="stWidgetLabel"] p, [data-testid="stExpander"] summary p { color: #e2e8f0 !important; font-weight: 600 !important; }
+input, select, textarea, [data-baseweb="input"], [data-baseweb="input"] input, [data-baseweb="select"] > div { background-color: #1e293b !important; color: #f8fafc !important; border-color: #334155 !important; }
+[data-testid="stNumberInput"] button { background-color: #1e293b !important; color: #f8fafc !important; border-color: #334155 !important; }
+[data-testid="stExpander"] { background-color: #111827 !important; border: 1px solid #1f2937 !important; border-radius: 8px !important; }
+[data-testid="stForm"] { background-color: #0f172a !important; border: 1px solid #1f2937 !important; border-radius: 10px !important; padding: 1rem !important; }
+.stTabs [data-baseweb="tab"] p { color: #cbd5e1 !important; font-weight: 600 !important; }
+.stTabs [aria-selected="true"] p { color: #e5c158 !important; }
 .formal-header { background: linear-gradient(135deg, #111827 0%, #161f33 100%); border: 1px solid #1f2937; border-left: 4px solid #c59b27; border-radius: 10px; padding: 1.6rem 2rem; margin-bottom: 1.5rem; direction: ltr; text-align: left; font-family: 'Inter', sans-serif !important; }
 .formal-header h1 { color: #f8fafc; font-weight: 700; font-size: 1.75rem; margin: 0 0 0.4rem 0; letter-spacing: -0.3px; }
 .formal-header p { color: #94a3b8; font-size: 0.95rem; margin: 0; }
@@ -89,6 +97,7 @@ html, body, [class*="css"] { font-family: 'IBM Plex Sans Arabic', 'Inter', sans-
 .audit-badge-warn { color: #f87171; background-color: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); padding: 2px 10px; border-radius: 4px; font-size: 0.78rem; font-weight: 600; }
 .budget-row-card { background-color: #111827; border: 1px solid #1f2937; border-radius: 8px; padding: 0.85rem 1.1rem; margin-bottom: 0.6rem; display: flex; justify-content: space-between; align-items: center; }
 div.stFormSubmitButton > button { background-color: #1e3a8a !important; color: #ffffff !important; border: 1px solid #2563eb !important; border-radius: 8px !important; padding: 0.65rem 1.5rem !important; font-size: 1rem !important; font-weight: 600 !important; }
+div.stDownloadButton > button, div.stButton > button { background-color: #111827 !important; color: #f8fafc !important; border: 1px solid #334155 !important; border-radius: 8px !important; }
 .advice-panel { background-color: #111827; border: 1px solid #1f2937; border-right: 4px solid #c59b27; border-radius: 8px; padding: 1.2rem 1.5rem; margin-top: 1rem; color: #e2e8f0; line-height: 1.8; font-size: 0.94rem; }
 </style>
 """, unsafe_allow_html=True)
